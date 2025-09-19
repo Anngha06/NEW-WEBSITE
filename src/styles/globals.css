@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    /* text + smoothing */
+    @apply text-slate-800 font-body antialiased;
+
+    /* white/blue premium background */
+    background-image:
+      radial-gradient(48% 48% at 20% 10%, rgba(56,149,255,0.12) 0%, rgba(56,149,255,0.06) 35%, rgba(56,149,255,0) 70%),
+      linear-gradient(180deg, #ebf9ff 0%, #f7fffe 50%, #e9e9e9 100%);
+    background-repeat: no-repeat, no-repeat;
+    background-size: 100% 100%, 100% 100%;
+    background-attachment: fixed, fixed; /* subtle parallax feel */
+  }
+}
