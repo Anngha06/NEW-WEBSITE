@@ -483,7 +483,7 @@ async def summary(user: Literal['Shruti', 'Annagha'], date: str):
         pending_tasks=p,
         completed_tasks=c,
         deleted_tasks=d,
-        scheduled_meetings=[Meeting(**parse_meeting_from_mongo(m)) for m in [x for x in all_meetings if x not in [am.model_dump() for am in attend + miss]] if m.get('attendance', {}).get(u_l, 'pending') == 'pending'],
+        scheduled_meetings=sched,
         attended_meetings=attend,
         missed_meetings=miss,
         conflicts=conflicts,
