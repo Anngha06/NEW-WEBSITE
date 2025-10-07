@@ -12,8 +12,8 @@ import { toast } from "sonner";
 import { Check, Clock, Trash2, CalendarDays, Pencil, Plus, User } from "lucide-react";
 
 // Shadcn input/textarea
-import Input from "@/components/ui/input";
-import Textarea from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
