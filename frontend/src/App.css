@@ -1,34 +1,44 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+/* Global app custom styles adhering to guidelines */
+
+/********************
+  LAYOUT
+*********************/
+.app-shell {
+  min-height: 100vh;
+  background: radial-gradient(1200px 600px at 20% 0%, rgba(16, 68, 60, 0.08), transparent),
+              radial-gradient(1000px 500px at 80% -10%, rgba(255, 149, 0, 0.08), transparent);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+.header-blur {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  backdrop-filter: saturate(1.2) blur(14px);
+  -webkit-backdrop-filter: saturate(1.2) blur(14px);
+  background: rgba(255,255,255,0.7);
+  border-bottom: 1px solid rgba(0,0,0,0.06);
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+.card-hover {
+  transition-property: box-shadow, transform, background-color, color;
+  transition-duration: 200ms;
 }
+.card-hover:hover { box-shadow: 0 10px 24px rgba(0,0,0,0.08); transform: translateY(-2px); }
 
-.App-link {
-    color: #61dafb;
-}
+.badge-priority-low { background-color: #E8F5E9; color: #1B5E20; }
+.badge-priority-medium { background-color: #FFF3E0; color: #E65100; }
+.badge-priority-high { background-color: #FFEBEE; color: #C62828; }
 
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
-}
+.btn-primary { background: #0E766E; color: white; }
+.btn-primary:hover { background: #0a5e58; }
+
+.btn-soft { background: #F0FDF9; color: #0E766E; border: 1px solid #CFF6EC; }
+.btn-soft:hover { background: #E6FBF4; }
+
+.input-like { border: 1px solid rgba(0,0,0,0.1); }
+
+/* Avoid universal transitions per guideline */
+
+/* Animations */
+.fade-in { animation: fadeIn .25s ease-out; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px);} to { opacity: 1; transform: none; } }
