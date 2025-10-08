@@ -6,7 +6,7 @@
 .app-shell {
   min-height: 100vh;
   background: radial-gradient(1200px 600px at 20% 0%, rgba(16, 68, 60, 0.08), transparent),
-              radial-gradient(1000px 500px at 80% -10%, rgba(255, 149, 0, 0.08), transparent);
+              radial-gradient(1000px 500px at 80% -10%, rgba(43, 53, 175, 0.06), transparent);
 }
 
 .header-blur {
@@ -29,11 +29,11 @@
 .badge-priority-medium { background-color: #FFF3E0; color: #E65100; }
 .badge-priority-high { background-color: #FFEBEE; color: #C62828; }
 
-.btn-primary { background: #0E766E; color: white; }
-.btn-primary:hover { background: #0a5e58; }
+.btn-primary { background: #2B35AF; color: white; }
+.btn-primary:hover { background: #232b8f; }
 
-.btn-soft { background: #F0FDF9; color: #0E766E; border: 1px solid #CFF6EC; }
-.btn-soft:hover { background: #E6FBF4; }
+.btn-soft { background: #F7FFFE; color: #2B35AF; border: 1px solid #DCE7FF; }
+.btn-soft:hover { background: #EEF6FF; }
 
 .input-like { border: 1px solid rgba(0,0,0,0.1); }
 
