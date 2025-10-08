@@ -211,6 +211,108 @@ function DailySummaryStrip({ role, date }){
   );
 }
 
+/* =============== TASKS PANEL (restored) =============== */
+function TasksPanel({ role, date, readOnly = false }) {
+  const [pending, setPending] = useState([]);
+  const [completed, setCompleted] = useState([]);
+  const [deleted, setDeleted] = useState([]);
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
+
+  const isAdmin = role === "Admin";
+  const canManage = isAdmin && !readOnly;
+
+  async function fetchLists() {
+    const who = role === "Admin" ? undefined : role;
+    const params = new URLSearchParams({ date });
+    if (who) params.append("assigned_to", who);
+    const { data } = await api().get(`/tasks?${params.toString()}`);
+    const items = data || [];
+    setPending(items.filter((t) => t.status === "pending"));
+    setCompleted(items.filter((t) => t.status === "done"));
+    setDeleted(items.filter((t) => t.status === "deleted"));
+  }
+
+  useEffect(() => { fetchLists(); }, [role, date]);
+
+  async function markDone(id) { if (readOnly) return; await api().post(`/tasks/${id}/mark-done`); toast.success("Task done"); fetchLists(); }
+  async function markDeleted(id) { if (readOnly) return; await api().post(`/tasks/${id}/mark-deleted`); toast.success("Task deleted"); fetchLists(); }
+
+  function TaskRow({ t }) {
+    return (
+      <div className="flex items-start gap-3 p-4 rounded-xl border card-hover bg-white" data-testid={`task-row-${t.id}`}>
+        <div className="flex-1">
+          <div className="flex items-center gap-2">
+            <PriorityBadge priority={t.priority} />
+            <div className="font-semibold">{t.title}</div>
+          </div>
+          {t.description ? <div className="text-sm text-muted-foreground mt-1 leading-relaxed">{t.description}</div> : null}
+          <div className="text-xs text-muted-foreground mt-1">{t.assigned_to} • {t.date}</div>
+        </div>
+        <div className="flex items-center gap-2">
+          {!readOnly && t.status === 'pending' && (
+            <>
+              <Button size="sm" className="btn-soft" onClick={() => markDone(t.id)} data-testid={`task-row-${t.id}-done`}>
+                <Check className="size-4" /> Done
+              </Button>
+              <Button size="sm" variant="destructive" onClick={() => markDeleted(t.id)} data-testid={`task-row-${t.id}-delete`}>
+                <Trash2 className="size-4" />
+              </Button>
+            </>
+          )}
+          {canManage && (
+            <Button size="sm" variant="outline" onClick={() => { setEditing(t); setShowForm(true); }} data-testid={`task-row-${t.id}-edit`}>
+              <Pencil className="size-4" />
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Card className="fade-in">
+      <CardHeader className="flex items-center justify-between">
+        <CardTitle className="flex items-center justify-between w-full">
+          <div>Tasks</div>
+          {canManage && (
+            <Button className="btn-primary" onClick={() => { setEditing(null); setShowForm(true); }} data-testid="task-create-open-button">
+              <Plus className="size-4" /> New Task
+            </Button>
+          )}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {showForm && (
+          <TaskForm
+            initial={editing}
+            onClose={() => setShowForm(false)}
+            onSaved={() => { setShowForm(false); fetchLists(); }}
+          />
+        )}
+        <Tabs defaultValue="pending" data-testid="tasks-tabs">
+          <TabsList>
+            <TabsTrigger value="pending" data-testid="tasks-tab-pending">Pending</TabsTrigger>
+            <TabsTrigger value="completed" data-testid="tasks-tab-completed">Completed</TabsTrigger>
+            <TabsTrigger value="deleted" data-testid="tasks-tab-deleted">Deleted</TabsTrigger>
+          </TabsList>
+          <TabsContent value="pending">
+            <div className="space-y-3 mt-3">
+              {pending.length === 0 ? <div data-testid="tasks-empty">No tasks scheduled today.</div> : pending.map(t => <TaskRow key={t.id} t={t} />)}
+            </div>
+          </TabsContent>
+          <TabsContent value="completed">
+            <div className="space-y-3 mt-3">{completed.map(t => <TaskRow key={t.id} t={t} />)}</div>
+          </TabsContent>
+          <TabsContent value="deleted">
+            <div className="space-y-3 mt-3">{deleted.map(t => <TaskRow key={t.id} t={t} />)}</div>
+          </TabsContent>
+        </Tabs>
+      </CardContent>
+    </Card>
+  );
+}
+
 /* ===== Reminder Poller (hourly) ===== */
 function useFollowUpReminder(){
   useEffect(()=>{
