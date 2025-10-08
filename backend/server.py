@@ -87,7 +87,7 @@ def validate_time_str(t: str) -> str:
 def validate_date_str(d: str) -> str:
     try:
         # Ensure date-only input
-        dt = datetime.fromisoformat(d)
+        _ = datetime.fromisoformat(d)
         if len(d) != 10:
             raise ValueError
         return d
