@@ -17,7 +17,7 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 const api = () => axios.create({ baseURL: API });
 
-const users = ["Admin", "Shruti", "Annagha", "Laxman", "Soutrik", "Ananya", "Keneisha", "Sriya"];
+const users = ["Admin", "Shruti", "Annagha", "Laxman"];
 const priorities = ["low", "medium", "high"];
 
 /* ================= THEME TOGGLE ================= */
