@@ -188,6 +188,241 @@ class TaskSyncAPITester:
         )
         return success, response
 
+    def test_options_endpoint(self):
+        """Test options endpoint for enums"""
+        success, response = self.run_test(
+            "Get Options/Enums",
+            "GET",
+            "/options",
+            200
+        )
+        if success:
+            expected_keys = ['owners', 'collab_types', 'mou_statuses', 'states', 'investor_stages', 
+                           'investor_types', 'issue_categories', 'issue_priorities', 'issue_statuses',
+                           'general_categories', 'general_statuses', 'general_priorities']
+            missing_keys = [key for key in expected_keys if key not in response]
+            if missing_keys:
+                print(f"   ⚠️  Missing option keys: {missing_keys}")
+                return False
+            print(f"   ✅ All expected option keys present")
+        return success
+
+    def test_create_collaboration(self, institute_name, event_name, collab_type):
+        """Create a collaboration"""
+        success, response = self.run_test(
+            f"Create Collaboration - {institute_name}",
+            "POST",
+            "/collabs",
+            200,
+            data={
+                "institute_name": institute_name,
+                "event_name": event_name,
+                "collab_type": collab_type,
+                "event_start_date": "2025-11-01",
+                "event_end_date": "2025-11-02",
+                "assigned_owner": "Admin",
+                "poc_names": [],
+                "proof_upload_links": []
+            }
+        )
+        if success and 'id' in response:
+            self.created_collabs.append(response['id'])
+            return response['id']
+        return None
+
+    def test_get_collaborations(self, filters=None):
+        """Get collaborations with optional filters"""
+        params = filters or {}
+        success, response = self.run_test(
+            f"Get Collaborations" + (f" with filters {params}" if params else ""),
+            "GET",
+            "/collabs",
+            200,
+            params=params
+        )
+        return success, response if isinstance(response, list) else []
+
+    def test_collab_quick_update(self, collab_id, mou_status, next_follow_up_date):
+        """Test collaboration quick update"""
+        success, response = self.run_test(
+            f"Collab Quick Update - {collab_id}",
+            "POST",
+            f"/collabs/{collab_id}/quick-update",
+            200,
+            data={
+                "mou_status": mou_status,
+                "next_follow_up_date": next_follow_up_date,
+                "actor": "Admin"
+            }
+        )
+        return success
+
+    def test_create_investor(self, investor_name, organization_name, investor_type):
+        """Create an investor"""
+        success, response = self.run_test(
+            f"Create Investor - {investor_name}",
+            "POST",
+            "/investors",
+            200,
+            data={
+                "investor_name": investor_name,
+                "organization_name": organization_name,
+                "investor_type": investor_type,
+                "stage": "Reached Out",
+                "investment_range_lakhs": 50.0,
+                "owner": "Admin",
+                "documents_links": [],
+                "follow_up_history": []
+            }
+        )
+        if success and 'id' in response:
+            self.created_investors.append(response['id'])
+            return response['id']
+        return None
+
+    def test_get_investors(self, filters=None):
+        """Get investors with optional filters"""
+        params = filters or {}
+        success, response = self.run_test(
+            f"Get Investors" + (f" with filters {params}" if params else ""),
+            "GET",
+            "/investors",
+            200,
+            params=params
+        )
+        return success, response if isinstance(response, list) else []
+
+    def test_investor_quick_update(self, investor_id, stage, next_meeting_date):
+        """Test investor quick update"""
+        success, response = self.run_test(
+            f"Investor Quick Update - {investor_id}",
+            "POST",
+            f"/investors/{investor_id}/quick-update",
+            200,
+            data={
+                "stage": stage,
+                "next_meeting_date": next_meeting_date,
+                "actor": "Admin"
+            }
+        )
+        return success
+
+    def test_create_tech_issue(self, title, category, priority):
+        """Create a tech issue"""
+        success, response = self.run_test(
+            f"Create Tech Issue - {title}",
+            "POST",
+            "/tech-issues",
+            200,
+            data={
+                "title": title,
+                "category": category,
+                "priority": priority,
+                "status": "Pending",
+                "assigned_dev": "Admin",
+                "reported_by": "Admin",
+                "proof_links": []
+            }
+        )
+        if success and 'id' in response:
+            self.created_tech_issues.append(response['id'])
+            return response['id']
+        return None
+
+    def test_get_tech_issues(self, filters=None):
+        """Get tech issues with optional filters"""
+        params = filters or {}
+        success, response = self.run_test(
+            f"Get Tech Issues" + (f" with filters {params}" if params else ""),
+            "GET",
+            "/tech-issues",
+            200,
+            params=params
+        )
+        return success, response if isinstance(response, list) else []
+
+    def test_tech_issue_quick_update(self, issue_id, status, priority):
+        """Test tech issue quick update"""
+        success, response = self.run_test(
+            f"Tech Issue Quick Update - {issue_id}",
+            "POST",
+            f"/tech-issues/{issue_id}/quick-update",
+            200,
+            data={
+                "status": status,
+                "priority": priority
+            }
+        )
+        return success
+
+    def test_create_general_task(self, title, category, assigned_to):
+        """Create a general task"""
+        success, response = self.run_test(
+            f"Create General Task - {title}",
+            "POST",
+            "/general-tasks",
+            200,
+            data={
+                "title": title,
+                "category": category,
+                "assigned_to": assigned_to,
+                "status": "To-Do",
+                "priority": "Medium",
+                "due_date": "2025-11-15",
+                "attachments_links": []
+            }
+        )
+        if success and 'id' in response:
+            self.created_general_tasks.append(response['id'])
+            return response['id']
+        return None
+
+    def test_get_general_tasks(self, filters=None):
+        """Get general tasks with optional filters"""
+        params = filters or {}
+        success, response = self.run_test(
+            f"Get General Tasks" + (f" with filters {params}" if params else ""),
+            "GET",
+            "/general-tasks",
+            200,
+            params=params
+        )
+        return success, response if isinstance(response, list) else []
+
+    def test_general_task_quick_update(self, task_id, status, priority):
+        """Test general task quick update"""
+        success, response = self.run_test(
+            f"General Task Quick Update - {task_id}",
+            "POST",
+            f"/general-tasks/{task_id}/quick-update",
+            200,
+            data={
+                "status": status,
+                "priority": priority
+            }
+        )
+        return success
+
+    def test_admin_summary(self):
+        """Test admin summary endpoint"""
+        success, response = self.run_test(
+            "Admin Summary",
+            "GET",
+            "/admin/summary",
+            200
+        )
+        if success:
+            expected_keys = ['total_collaborations', 'total_mou_signed', 'events_this_month',
+                           'pending_deliverables', 'investor_active_conversations', 
+                           'investor_decks_shared', 'calls_this_week', 'total_expected_investment',
+                           'bugs_resolved_this_week']
+            missing_keys = [key for key in expected_keys if key not in response]
+            if missing_keys:
+                print(f"   ⚠️  Missing summary keys: {missing_keys}")
+                return False
+            print(f"   ✅ All expected summary keys present")
+        return success, response
+
     def cleanup(self):
         """Clean up created test data"""
         print("\n🧹 Cleaning up test data...")
@@ -207,6 +442,12 @@ class TaskSyncAPITester:
                 print(f"   Marked task {task_id} as deleted")
             except:
                 pass
+
+        # Clean up new module data (no delete endpoints, so we leave them)
+        print(f"   Created {len(self.created_collabs)} collaborations")
+        print(f"   Created {len(self.created_investors)} investors") 
+        print(f"   Created {len(self.created_tech_issues)} tech issues")
+        print(f"   Created {len(self.created_general_tasks)} general tasks")
 
 def main():
     # Setup
