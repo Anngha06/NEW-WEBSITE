@@ -84,6 +84,25 @@ def validate_date_str(d: str) -> str:
         raise HTTPException(status_code=400, detail=f"Invalid date format (YYYY-MM-DD) -> {d}")
 
 
+# ========== TRANSFORMS ==========
+
+def parse_task_from_mongo(item: dict) -> dict:
+    if not item:
+        return item
+    if 'assigned_to' in item and isinstance(item['assigned_to'], str):
+        item['assigned_to'] = item['assigned_to'].capitalize()
+    return item
+
+
+def parse_meeting_from_mongo(item: dict) -> dict:
+    if not item:
+        return item
+    if 'participants' in item:
+        item['participants'] = [p.capitalize() for p in item['participants']]
+    if 'attendance' in item and isinstance(item['attendance'], dict):
+        item['attendance'] = {k.capitalize(): v for k, v in item['attendance'].items()}
+    return item
+
 # ========== MODELS (existing abbreviated) ==========
 class StatusCheck(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
