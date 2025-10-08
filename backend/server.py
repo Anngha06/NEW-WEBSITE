@@ -165,6 +165,13 @@ class Collaboration(BaseModel):
     event_start_date: Optional[str] = None
     event_end_date: Optional[str] = None
     event_link: Optional[str] = None
+    thumbnail_url: Optional[str] = None  # logo/poster URL
+    event_id_code: Optional[str] = None  # e.g., ACE-MUJ-HACKX3-2025
+    handled_by: Optional[str] = None  # internal owner tag
+    stage: Optional[str] = None  # Contacted/MoU Sent/Signed/Executed/Completed/Proof Received
+    stage_comments: Dict[str, List[str]] = {}  # stage -> comments list
+    impact_metrics: Dict[str, Optional[float]] = {"participants": None, "college_signups": None, "external_signups": None, "testimonials": None, "post_visibility": None}
+
     poc_names: List[str] = []
     poc_contacts: Optional[str] = None
     designation_department: Optional[str] = None
