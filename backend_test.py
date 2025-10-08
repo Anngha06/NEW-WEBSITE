@@ -11,6 +11,10 @@ class TaskSyncAPITester:
         self.tests_passed = 0
         self.created_tasks = []
         self.created_meetings = []
+        self.created_collabs = []
+        self.created_investors = []
+        self.created_tech_issues = []
+        self.created_general_tasks = []
 
     def run_test(self, name, method, endpoint, expected_status, data=None, params=None):
         """Run a single API test"""
