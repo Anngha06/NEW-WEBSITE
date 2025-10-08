@@ -573,6 +573,14 @@ async def create_collab(payload: Collaboration):
     for k in ['event_start_date','event_end_date','next_follow_up_date']:
         if doc.get(k):
             doc[k] = validate_date_str(doc[k])
+    # Auto event_id_code if not provided
+    if not doc.get('event_id_code'):
+        inst = (doc.get('institute_name') or '').upper()
+        ev = (doc.get('event_name') or '').upper().replace(' ', '')
+        year = (doc.get('event_start_date') or now_iso()[:10])[:4]
+        short = ''.join([w[0] for w in inst.split() if w])[:4]
+        ev_short = ''.join([w[0:4] for w in ev.split() if w])[:8]
+        doc['event_id_code'] = f"ACE-{short}-{ev_short}-{year}"
     await db.collabs.insert_one(doc)
     return Collaboration(**doc)
 
