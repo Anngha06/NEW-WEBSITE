@@ -229,7 +229,20 @@ function CollaborationsModule(){
 
   function CreateForm(){
     const [form,setForm]=useState({ institute_name:"", event_name:"", collab_type:"", event_start_date:"", event_end_date:"", event_link:"", institute_type:"", region_state:"", assigned_owner:"", remarks:"" });
-    async function submit(){ await api().post('/collabs', { ...form, poc_names:[], proof_upload_links:[] }); toast.success('Collaboration created'); setShowForm(false); load(); }
+    async function submit(){ 
+      const payload = { ...form, poc_names:[], proof_upload_links:[] };
+      // Convert empty strings to null for optional enum fields
+      if (payload.collab_type === '') payload.collab_type = null;
+      if (payload.institute_type === '') payload.institute_type = null;
+      if (payload.region_state === '') payload.region_state = null;
+      if (payload.assigned_owner === '') payload.assigned_owner = null;
+      if (payload.event_link === '') payload.event_link = null;
+      if (payload.remarks === '') payload.remarks = null;
+      await api().post('/collabs', payload); 
+      toast.success('Collaboration created'); 
+      setShowForm(false); 
+      load(); 
+    }
     return (
       <div className="space-y-2" data-testid="collab-form">
         <div className="grid md:grid-cols-3 gap-2">
