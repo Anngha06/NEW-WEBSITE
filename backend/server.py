@@ -107,6 +107,8 @@ class Task(TaskBase):
     model_config = ConfigDict(from_attributes=True)
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     status: TaskStatus = 'pending'
+    post_remark: Optional[str] = None
+    post_remark_by: Optional[str] = None
     created_at: str = Field(default_factory=now_iso)
     updated_at: str = Field(default_factory=now_iso)
 
@@ -118,6 +120,8 @@ class TaskUpdate(BaseModel):
     date: Optional[str] = None
     priority: Optional[TaskPriority] = None
     status: Optional[TaskStatus] = None
+    post_remark: Optional[str] = None
+    post_remark_by: Optional[str] = None
 
 
 class MeetingBase(BaseModel):
@@ -137,6 +141,7 @@ class Meeting(MeetingBase):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     status: MeetingStatus = 'scheduled'
     attendance: Dict[str, Literal['attended', 'missed', 'pending']] = Field(default_factory=dict)
+    post_remarks: Dict[str, str] = Field(default_factory=dict)
     created_at: str = Field(default_factory=now_iso)
     updated_at: str = Field(default_factory=now_iso)
 
@@ -149,6 +154,9 @@ class MeetingUpdate(BaseModel):
     end_time: Optional[str] = None
     participants: Optional[List[Literal['Shruti', 'Annagha', 'Admin']]] = None
     status: Optional[MeetingStatus] = None
+    meeting_url: Optional[str] = None
+    lead_link: Optional[str] = None
+    pre_notes: Optional[str] = None
 
 
 # Collab
@@ -350,51 +358,6 @@ class POCUpdate(BaseModel):
     email: Optional[EmailStr] = None
 
 
-# ========== TRANSFORMS ==========
-
-def prepare_common(doc: dict) -> dict:
-    d = doc.copy()
-    d['updated_at'] = now_iso()
-    if 'created_at' not in d:
-        d['created_at'] = now_iso()
-    return d
-
-
-def prepare_meeting_for_mongo(data: dict) -> dict:
-    d = data.copy()
-    d['date'] = validate_date_str(d['date'])
-    d['start_time'] = validate_time_str(d['start_time'])
-    d['end_time'] = validate_time_str(d['end_time'])
-    if d['end_time'] <= d['start_time']:
-        raise HTTPException(status_code=400, detail="end_time must be after start_time")
-    d['participants'] = [p.lower() for p in d.get('participants', [])]
-    d['status'] = d.get('status', 'scheduled')
-    if 'attendance' not in d or not d['attendance']:
-        d['attendance'] = {p: 'pending' for p in d['participants'] if p in ['shruti','annagha','admin']}
-    d['updated_at'] = now_iso()
-    if 'created_at' not in d:
-        d['created_at'] = now_iso()
-    return d
-
-
-def parse_meeting_from_mongo(item: dict) -> dict:
-    if not item:
-        return item
-    if 'participants' in item:
-        item['participants'] = [p.capitalize() for p in item['participants']]
-    if 'attendance' in item and isinstance(item['attendance'], dict):
-        item['attendance'] = {k.capitalize(): v for k, v in item['attendance'].items()}
-    return item
-
-
-def parse_task_from_mongo(item: dict) -> dict:
-    if not item:
-        return item
-    if 'assigned_to' in item and isinstance(item['assigned_to'], str):
-        item['assigned_to'] = item['assigned_to'].capitalize()
-    return item
-
-
 # ========== ROOT & OPTIONS ==========
 @api.get("/")
 async def root():
@@ -438,10 +401,9 @@ async def list_tasks(date: Optional[str] = None, assigned_to: Optional[str] = No
     if date:
         query['date'] = validate_date_str(date)
     if assigned_to:
-        at = assigned_to.strip().lower()
-        if at not in ['shruti','annagha']:
-            raise HTTPException(status_code=400, detail="assigned_to must be shruti|annagha")
-        query['assigned_to'] = at
+        at = assigned_to.strip()
+        # Case-insensitive match for robustness
+        query['assigned_to'] = {"$regex": f"^{at}$", "$options": "i"}
     if status:
         if status not in ['pending','done','deleted']:
             raise HTTPException(status_code=400, detail="status must be pending|done|deleted")
@@ -474,6 +436,25 @@ async def mark_task_done(task_id: str):
     return Task(**parse_task_from_mongo(out))
 
 
+class TaskRemark(BaseModel):
+    user: Optional[Literal['Shruti','Annagha','Admin']] = None
+    remark: str
+
+
+@api.post("/tasks/{task_id}/add-remark", response_model=Task)
+async def add_task_remark(task_id: str, payload: TaskRemark):
+    existing = await db.tasks.find_one({"id": task_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Task not found")
+    existing['post_remark'] = payload.remark
+    if payload.user:
+        existing['post_remark_by'] = payload.user
+    existing['updated_at'] = now_iso()
+    await db.tasks.update_one({"id": task_id}, {"$set": existing})
+    out = await db.tasks.find_one({"id": task_id}, {'_id': 0})
+    return Task(**parse_task_from_mongo(out))
+
+
 @api.post("/tasks/{task_id}/mark-deleted", response_model=Task)
 async def mark_task_deleted(task_id: str):
     existing = await db.tasks.find_one({"id": task_id})
@@ -497,7 +478,10 @@ async def create_meeting(payload: MeetingBase):
         raise HTTPException(status_code=400, detail="end_time must be after start_time")
     norm_parts = [p.strip().lower() for p in data['participants']]
     meeting = Meeting(**{**data, 'participants': [p.capitalize() for p in norm_parts]})
-    doc = prepare_meeting_for_mongo(meeting.model_dump())
+    doc = meeting.model_dump()
+    # init attendance map
+    if 'attendance' not in doc or not doc['attendance']:
+        doc['attendance'] = {p: 'pending' for p in [pp.lower() for pp in data['participants']] if p in ['shruti','annagha','admin']}
     await db.meetings.insert_one(doc)
     return Meeting(**parse_meeting_from_mongo(doc))
 
@@ -523,7 +507,29 @@ async def update_meeting(meeting_id: str, payload: MeetingUpdate):
         raise HTTPException(status_code=404, detail="Meeting not found")
     updates = {k: v for k,v in payload.model_dump(exclude_unset=True).items()}
     merged = {**existing, **updates, 'updated_at': now_iso()}
-    await db.meetings.update_one({"id": meeting_id}, {"$set": prepare_meeting_for_mongo(merged)})
+    await db.meetings.update_one({"id": meeting_id}, {"$set": merged})
+    out = await db.meetings.find_one({"id": meeting_id}, {'_id': 0})
+    return Meeting(**parse_meeting_from_mongo(out))
+
+
+class MeetingRemark(BaseModel):
+    user: Literal['Shruti','Annagha','Admin']
+    remark: str
+
+
+@api.post("/meetings/{meeting_id}/add-remark", response_model=Meeting)
+async def add_meeting_remark(meeting_id: str, payload: MeetingRemark):
+    existing = await db.meetings.find_one({"id": meeting_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Meeting not found")
+    key = payload.user.lower()
+    if key not in [p.lower() for p in existing.get('participants', [])]:
+        raise HTTPException(status_code=400, detail="User is not a participant of this meeting")
+    post = existing.get('post_remarks', {})
+    post[key] = payload.remark
+    existing['post_remarks'] = post
+    existing['updated_at'] = now_iso()
+    await db.meetings.update_one({"id": meeting_id}, {"$set": existing})
     out = await db.meetings.find_one({"id": meeting_id}, {'_id': 0})
     return Meeting(**parse_meeting_from_mongo(out))
 
@@ -572,11 +578,10 @@ async def delete_meeting(meeting_id: str):
 # ========== COLLABS ==========
 @api.post("/collabs", response_model=Collaboration)
 async def create_collab(payload: Collaboration):
-    doc = prepare_common(payload.model_dump())
+    doc = {**payload.model_dump(), 'created_at': now_iso(), 'updated_at': now_iso()}
     for k in ['event_start_date','event_end_date','next_follow_up_date']:
         if doc.get(k):
             doc[k] = validate_date_str(doc[k])
-    # Auto event_id_code if not provided
     if not doc.get('event_id_code'):
         inst = (doc.get('institute_name') or '').upper()
         ev = (doc.get('event_name') or '').upper().replace(' ', '')
@@ -672,7 +677,7 @@ async def delete_collab(cid: str):
 # ========== GENERAL TASKS ==========
 @api.post("/general-tasks", response_model=GeneralTask)
 async def create_general_task(payload: GeneralTask):
-    doc = prepare_common(payload.model_dump())
+    doc = {**payload.model_dump(), 'created_at': now_iso(), 'updated_at': now_iso()}
     if doc.get('due_date'):
         doc['due_date'] = validate_date_str(doc['due_date'])
     await db.general_tasks.insert_one(doc)
@@ -720,43 +725,6 @@ async def quick_update_general_task(gid: str, payload: Dict):
     return GeneralTask(**out)
 
 
-# ========== POC DIRECTORY ==========
-@api.post("/pocs", response_model=POC)
-async def create_poc(payload: POC):
-    doc = prepare_common(payload.model_dump())
-    await db.pocs.insert_one(doc)
-    return POC(**doc)
-
-
-@api.get("/pocs", response_model=List[POC])
-async def list_pocs(institute_name: Optional[str] = None):
-    query: Dict = {}
-    if institute_name:
-        query['institute_name'] = institute_name
-    items = await db.pocs.find(query, {'_id': 0}).sort('updated_at', -1).to_list(2000)
-    return [POC(**i) for i in items]
-
-
-@api.put("/pocs/{pid}", response_model=POC)
-async def update_poc(pid: str, payload: POCUpdate):
-    existing = await db.pocs.find_one({"id": pid})
-    if not existing:
-        raise HTTPException(status_code=404, detail="POC not found")
-    updates = {k: v for k,v in payload.model_dump(exclude_unset=True).items()}
-    merged = {**existing, **updates, 'updated_at': now_iso()}
-    await db.pocs.update_one({"id": pid}, {"$set": merged})
-    out = await db.pocs.find_one({"id": pid}, {'_id': 0})
-    return POC(**out)
-
-
-@api.delete("/pocs/{pid}")
-async def delete_poc(pid: str):
-    res = await db.pocs.delete_one({"id": pid})
-    if res.deleted_count == 0:
-        raise HTTPException(status_code=404, detail="POC not found")
-    return {"ok": True}
-
-
 # ========== SUMMARY ==========
 class DaySummary(BaseModel):
     user: Literal['Shruti','Annagha']
@@ -774,7 +742,7 @@ class DaySummary(BaseModel):
 async def summary(user: Literal['Shruti','Annagha'], date: str):
     date = validate_date_str(date)
     u_l = user.lower()
-    all_tasks = await db.tasks.find({"assigned_to": u_l, "date": date}, {'_id': 0}).to_list(1000)
+    all_tasks = await db.tasks.find({"date": date, "assigned_to": {"$regex": f"^{user}$", "$options": "i"}}, {'_id': 0}).to_list(1000)
     p = [Task(**parse_task_from_mongo(t)) for t in all_tasks if t.get('status') == 'pending']
     c = [Task(**parse_task_from_mongo(t)) for t in all_tasks if t.get('status') == 'done']
     d = [Task(**parse_task_from_mongo(t)) for t in all_tasks if t.get('status') == 'deleted']
