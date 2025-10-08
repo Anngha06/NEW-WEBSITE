@@ -414,14 +414,12 @@ function Shell(){
             <TabsTrigger value="daily" data-testid="tab-daily">Daily</TabsTrigger>
             <TabsTrigger value="collabs" data-testid="tab-collabs">Collaborations</TabsTrigger>
             <TabsTrigger value="investors" data-testid="tab-investors">Investors</TabsTrigger>
-            <TabsTrigger value="tech" data-testid="tab-tech">Tech</TabsTrigger>
             <TabsTrigger value="general" data-testid="tab-general">General</TabsTrigger>
             <TabsTrigger value="admin" data-testid="tab-admin">Admin</TabsTrigger>
           </TabsList>
           <TabsContent value="daily"><DailyDashboard/></TabsContent>
           <TabsContent value="collabs"><CollaborationsModule/></TabsContent>
           <TabsContent value="investors"><InvestorsModule/></TabsContent>
-          <TabsContent value="tech"><TechIssuesModule/></TabsContent>
           <TabsContent value="general"><GeneralTasksModule/></TabsContent>
           <TabsContent value="admin"><AdminOverview/></TabsContent>
         </Tabs>
