@@ -19,10 +19,7 @@
   border-bottom: 1px solid rgba(0,0,0,0.06);
 }
 
-.card-hover {
-  transition-property: box-shadow, transform, background-color, color;
-  transition-duration: 200ms;
-}
+.card-hover { transition-property: box-shadow, transform, background-color, color; transition-duration: 200ms; }
 .card-hover:hover { box-shadow: 0 10px 24px rgba(0,0,0,0.08); transform: translateY(-2px); }
 
 .badge-priority-low { background-color: #E8F5E9; color: #1B5E20; }
@@ -37,8 +34,17 @@
 
 .input-like { border: 1px solid rgba(0,0,0,0.1); }
 
-/* Avoid universal transitions per guideline */
-
 /* Animations */
 .fade-in { animation: fadeIn .25s ease-out; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(4px);} to { opacity: 1; transform: none; } }
+
+/* Timeline list for meetings */
+.timeline { position: relative; padding-left: 1.25rem; }
+.timeline::before { content: ""; position: absolute; left: 0.5rem; top: 0.25rem; bottom: 0.25rem; width: 2px; background: rgba(0,0,0,0.08); border-radius: 2px; }
+.timeline-item { position: relative; }
+.timeline-bullet { position: absolute; left: -0.1rem; top: 0.5rem; width: 8px; height: 8px; background: #2B35AF; border-radius: 999px; }
+
+/* Summary tiles */
+.kpi { background: rgba(255,255,255,0.85); border: 1px solid rgba(0,0,0,0.05); border-radius: 14px; padding: 14px; box-shadow: 0 6px 14px rgba(0,0,0,0.06); }
+.kpi .label { font-size: 12px; color: rgba(0,0,0,0.55); }
+.kpi .value { font-size: 24px; font-weight: 700; }
