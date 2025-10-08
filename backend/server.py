@@ -1012,7 +1012,8 @@ async def admin_summary():
     # Investors
     investor_active = await db.investors.count_documents({"status_tag": 'Active'})
     decks_shared = await db.investors.count_documents({"stage": 'Deck Shared'})
-    # next meeting within 7 days
+    # next meeting within 7 days (simple regex match on date strings)
+    from datetime import timedelta
     week_regexes = []
     for i in range(7):
         d = (now + timedelta(days=i)).date().isoformat()
@@ -1023,9 +1024,8 @@ async def admin_summary():
     expected_sum = 0.0
     async for r in inv_cursor:
         expected_sum += float(r.get('investment_range_lakhs', 0) or 0)
-    # Tech issues
-    from datetime import timedelta
-    start_week = (now - timedelta(days=7)).isoformat()[0:10]
+    # Tech issues (resolved in last 7 days)
+    start_week = (now - timedelta(days=7)).isoformat()
     bugs_resolved = await db.tech_issues.count_documents({"status": 'Resolved', "updated_at": {"$gte": start_week}})
     return AdminSummary(
         total_collaborations=total_collabs,
