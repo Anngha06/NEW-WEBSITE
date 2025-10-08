@@ -10,7 +10,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Check, Clock, Trash2, CalendarDays, Pencil, Plus, User, Moon } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
 
 // Shadcn input/textarea
 import { Input } from "@/components/ui/input";
