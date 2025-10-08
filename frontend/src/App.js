@@ -238,7 +238,33 @@ function MeetingsPanel({ role, date }){
   async function markAttended(id){ await api().post(`/meetings/${id}/mark-attended`, null, { params: { user: role } }); toast.success("Marked attended"); fetchLists(); }
   async function markMissed(id){ await api().post(`/meetings/${id}/mark-missed`, null, { params: { user: role } }); toast.success("Marked missed"); fetchLists(); }
   async function removeMeeting(id){ await api().delete(`/meetings/${id}`); toast.success("Meeting removed"); fetchLists(); }
-  function MeetingRow({ m }){ return (<div className="timeline-item p-4 pl-6 rounded-xl border card-hover bg-white" data-testid={`meeting-row-${m.id}`}><span className="timeline-bullet"/><div className="flex items-center gap-2 text-sm text-muted-foreground"><Clock className="size-4"/> {m.start_time} - {m.end_time}</div><div className="font-semibold mt-1">{m.title}</div>{m.agenda? <div className="text-sm text-muted-foreground mt-1 leading-relaxed">{m.agenda}</div>:null}<div className="text-xs text-muted-foreground mt-1">{(m.participants||[]).join(', ')}</div><div className="flex items-center gap-2 mt-2">{role!=='Admin' && (<><Button size="sm" className="btn-soft" onClick={()=>markAttended(m.id)} data-testid={`meeting-row-${m.id}-attended`}><Check className="size-4"/> Attended</Button><Button size="sm" variant="destructive" onClick={()=>markMissed(m.id)} data-testid={`meeting-row-${m.id}-missed`}><Trash2 className="size-4"/> Missed</Button></>)}{role==='Admin' && (<><Button size="sm" variant="outline" onClick={()=>{ setEditing(m); setShowForm(true); }} data-testid={`meeting-row-${m.id}-edit`}><Pencil className="size-4"/></Button><Button size="sm" variant="destructive" onClick={()=>removeMeeting(m.id)} data-testid={`meeting-row-${m.id}-delete`}><Trash2 className="size-4"/></Button>)}</div></div>); }
+  function MeetingRow({ m }){
+    return (
+      <div className="timeline-item p-4 pl-6 rounded-xl border card-hover bg-white" data-testid={`meeting-row-${m.id}`}>
+        <span className="timeline-bullet"/>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Clock className="size-4"/> {m.start_time} - {m.end_time}
+        </div>
+        <div className="font-semibold mt-1">{m.title}</div>
+        {m.agenda? <div className="text-sm text-muted-foreground mt-1 leading-relaxed">{m.agenda}</div>:null}
+        <div className="text-xs text-muted-foreground mt-1">{(m.participants||[]).join(', ')}</div>
+        <div className="flex items-center gap-2 mt-2">
+          {role!=='Admin' && (
+            <>
+              <Button size="sm" className="btn-soft" onClick={()=>markAttended(m.id)} data-testid={`meeting-row-${m.id}-attended`}><Check className="size-4"/> Attended</Button>
+              <Button size="sm" variant="destructive" onClick={()=>markMissed(m.id)} data-testid={`meeting-row-${m.id}-missed`}><Trash2 className="size-4"/> Missed</Button>
+            </>
+          )}
+          {role==='Admin' && (
+            <>
+              <Button size="sm" variant="outline" onClick={()=>{ setEditing(m); setShowForm(true); }} data-testid={`meeting-row-${m.id}-edit`}><Pencil className="size-4"/></Button>
+              <Button size="sm" variant="destructive" onClick={()=>removeMeeting(m.id)} data-testid={`meeting-row-${m.id}-delete`}><Trash2 className="size-4"/></Button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (<Card className="fade-in"><CardHeader className="flex items-center justify-between"><CardTitle className="flex items-center justify-between w-full"><div>Meetings</div>{isAdmin && (<Button className="btn-primary" onClick={()=>{ setEditing(null); setShowForm(true); }} data-testid="meeting-create-open-button"><Plus className="size-4"/> New Meeting</Button>)}</CardTitle></CardHeader><CardContent>{showForm && (<MeetingForm initial={editing} onClose={()=>setShowForm(false)} onSaved={()=>{ setShowForm(false); fetchLists(); }}/>) }<Tabs defaultValue="scheduled" data-testid="meetings-tabs"><TabsList><TabsTrigger value="scheduled" data-testid="meetings-tab-scheduled">Upcoming</TabsTrigger><TabsTrigger value="attended" data-testid="meetings-tab-attended">Attended</TabsTrigger><TabsTrigger value="missed" data-testid="meetings-tab-missed">Missed</TabsTrigger></TabsList><TabsContent value="scheduled"><div className="timeline space-y-3 mt-3">{scheduled.map(m=> <MeetingRow key={m.id} m={m}/>)}</div></TabsContent><TabsContent value="attended"><div className="timeline space-y-3 mt-3">{attended.map(m=> <MeetingRow key={m.id} m={m}/>)}</div></TabsContent><TabsContent value="missed"><div className="timeline space-y-3 mt-3">{missed.map(m=> <MeetingRow key={m.id} m={m}/>)}</div></TabsContent></Tabs></CardContent></Card>);
 }
 
