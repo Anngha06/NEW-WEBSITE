@@ -44,7 +44,6 @@ function GatePrompt({ onResolve }){
         <div className="text-xl font-semibold">2 + 2 = ?</div>
         <Input value={ans} onChange={e=>setAns(e.target.value)} placeholder="Your answer" data-testid="gate-input"/>
         <Button className="btn-primary w-full" onClick={submit} data-testid="gate-submit">Continue</Button>
-        <div className="text-xs text-muted-foreground">Tip: 4 = Laxman (view only). 22 = Admin/Shruti/Annagha.</div>
       </div>
     </div>
   );
