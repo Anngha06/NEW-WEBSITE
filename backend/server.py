@@ -127,6 +127,9 @@ class MeetingBase(BaseModel):
     start_time: str
     end_time: str
     participants: List[Literal['Shruti', 'Annagha', 'Admin']]
+    meeting_url: Optional[str] = None
+    lead_link: Optional[str] = None
+    pre_notes: Optional[str] = None
 
 
 class Meeting(MeetingBase):
