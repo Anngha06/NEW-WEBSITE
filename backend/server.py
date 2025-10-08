@@ -165,12 +165,14 @@ class Collaboration(BaseModel):
     event_start_date: Optional[str] = None
     event_end_date: Optional[str] = None
     event_link: Optional[str] = None
-    thumbnail_url: Optional[str] = None  # logo/poster URL
-    event_id_code: Optional[str] = None  # e.g., ACE-MUJ-HACKX3-2025
-    handled_by: Optional[str] = None  # internal owner tag
-    stage: Optional[str] = None  # Contacted/MoU Sent/Signed/Executed/Completed/Proof Received
-    stage_comments: Dict[str, List[str]] = {}  # stage -> comments list
+    thumbnail_url: Optional[str] = None
+    event_id_code: Optional[str] = None
+    handled_by: Optional[str] = None
+    stage: Optional[str] = None
+    stage_comments: Dict[str, List[str]] = {}
     impact_metrics: Dict[str, Optional[float]] = {"participants": None, "college_signups": None, "external_signups": None, "testimonials": None, "post_visibility": None}
+    reminder_active: bool = False
+    reminder_interval_minutes: int = 60
 
     poc_names: List[str] = []
     poc_contacts: Optional[str] = None
@@ -211,6 +213,15 @@ class CollaborationUpdate(BaseModel):
     event_start_date: Optional[str] = None
     event_end_date: Optional[str] = None
     event_link: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    event_id_code: Optional[str] = None
+    handled_by: Optional[str] = None
+    stage: Optional[str] = None
+    stage_comments: Optional[Dict[str, List[str]]] = None
+    impact_metrics: Optional[Dict[str, Optional[float]]] = None
+    reminder_active: Optional[bool] = None
+    reminder_interval_minutes: Optional[int] = None
+
     poc_names: Optional[List[str]] = None
     poc_contacts: Optional[str] = None
     designation_department: Optional[str] = None
@@ -381,7 +392,7 @@ def parse_task_from_mongo(item: dict) -> dict:
     return item
 
 
-# ========== ROOT & HEALTH ==========
+# ========== ROOT & OPTIONS ==========
 @api.get("/")
 async def root():
     return {"message": "TaskSync API ready"}
@@ -627,6 +638,18 @@ async def quick_update_collab(cid: str, payload: Dict):
     return Collaboration(**out)
 
 
+@api.post("/collabs/{cid}/reminder", response_model=Collaboration)
+async def toggle_reminder(cid: str, active: bool):
+    existing = await db.collabs.find_one({"id": cid})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Collaboration not found")
+    existing['reminder_active'] = bool(active)
+    existing['last_reminder_on'] = now_iso()
+    await db.collabs.update_one({"id": cid}, {"$set": existing})
+    out = await db.collabs.find_one({"id": cid}, {'_id': 0})
+    return Collaboration(**out)
+
+
 @api.delete("/collabs/{cid}")
 async def delete_collab(cid: str):
     res = await db.collabs.delete_one({"id": cid})
@@ -723,7 +746,7 @@ async def delete_poc(pid: str):
     return {"ok": True}
 
 
-# ========== SUMMARY (kept) ==========
+# ========== SUMMARY ==========
 class DaySummary(BaseModel):
     user: Literal['Shruti','Annagha']
     date: str
