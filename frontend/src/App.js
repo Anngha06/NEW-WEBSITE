@@ -43,9 +43,11 @@ function DarkModeToggle(){
   const [dark,setDark]=useState(false);
   useEffect(()=>{ const root=document.documentElement; if(dark){root.classList.add('dark');} else {root.classList.remove('dark');}},[dark]);
   return (
-    <button className="px-3 py-2 rounded-md border text-sm" onClick={()=>setDark(v=>!v)} data-testid="dark-mode-toggle">
-      <span className="inline-flex items-center gap-2"><Moon className="size-4" /> {dark? 'Light' : 'Dark'} mode</span>
-    </button>
+    <div className="inline-flex items-center gap-2" data-testid="dark-mode-toggle">
+      <button className="px-3 py-2 rounded-md border text-sm" onClick={()=>setDark(v=>!v)}>
+        <span className="inline-flex items-center gap-2"><Moon className="size-4" /> {dark? 'Light' : 'Soft dark'}</span>
+      </button>
+    </div>
   );
 }
 
