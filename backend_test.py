@@ -581,6 +581,132 @@ def main():
         print(f"   Missed meetings: {len(summary.get('missed_meetings', []))}")
         print(f"   Conflicts: {len(summary.get('conflicts', []))}")
 
+        # Test 13: Options Endpoint
+        if not tester.test_options_endpoint():
+            print("❌ Options endpoint failed")
+            return 1
+
+        # Test 14: Create Collaboration
+        collab_id = tester.test_create_collaboration(
+            "Test University",
+            "Tech Fest 2025", 
+            "Fest"
+        )
+        if not collab_id:
+            print("❌ Collaboration creation failed")
+            return 1
+
+        # Test 15: Get Collaborations
+        success, collabs = tester.test_get_collaborations()
+        if not success or len(collabs) < 1:
+            print("❌ Getting collaborations failed")
+            return 1
+
+        # Test 16: Get Collaborations with filters
+        success, filtered_collabs = tester.test_get_collaborations({"collab_type": "Fest"})
+        if not success:
+            print("❌ Getting filtered collaborations failed")
+            return 1
+
+        # Test 17: Collaboration Quick Update
+        if not tester.test_collab_quick_update(collab_id, "Signed", "2025-11-10"):
+            print("❌ Collaboration quick update failed")
+            return 1
+
+        # Test 18: Create Investor
+        investor_id = tester.test_create_investor(
+            "John Doe",
+            "ABC Ventures",
+            "VC"
+        )
+        if not investor_id:
+            print("❌ Investor creation failed")
+            return 1
+
+        # Test 19: Get Investors
+        success, investors = tester.test_get_investors()
+        if not success or len(investors) < 1:
+            print("❌ Getting investors failed")
+            return 1
+
+        # Test 20: Get Investors with filters
+        success, filtered_investors = tester.test_get_investors({"investor_type": "VC"})
+        if not success:
+            print("❌ Getting filtered investors failed")
+            return 1
+
+        # Test 21: Investor Quick Update
+        if not tester.test_investor_quick_update(investor_id, "Call Done", "2025-11-12"):
+            print("❌ Investor quick update failed")
+            return 1
+
+        # Test 22: Create Tech Issue
+        issue_id = tester.test_create_tech_issue(
+            "Fix login bug",
+            "Frontend",
+            "High"
+        )
+        if not issue_id:
+            print("❌ Tech issue creation failed")
+            return 1
+
+        # Test 23: Get Tech Issues
+        success, issues = tester.test_get_tech_issues()
+        if not success or len(issues) < 1:
+            print("❌ Getting tech issues failed")
+            return 1
+
+        # Test 24: Get Tech Issues with filters
+        success, filtered_issues = tester.test_get_tech_issues({"priority": "High"})
+        if not success:
+            print("❌ Getting filtered tech issues failed")
+            return 1
+
+        # Test 25: Tech Issue Quick Update
+        if not tester.test_tech_issue_quick_update(issue_id, "In Progress", "Critical"):
+            print("❌ Tech issue quick update failed")
+            return 1
+
+        # Test 26: Create General Task
+        general_task_id = tester.test_create_general_task(
+            "Update website content",
+            "Marketing",
+            "Admin"
+        )
+        if not general_task_id:
+            print("❌ General task creation failed")
+            return 1
+
+        # Test 27: Get General Tasks
+        success, general_tasks = tester.test_get_general_tasks()
+        if not success or len(general_tasks) < 1:
+            print("❌ Getting general tasks failed")
+            return 1
+
+        # Test 28: Get General Tasks with filters
+        success, filtered_general = tester.test_get_general_tasks({"assigned_to": "Admin"})
+        if not success:
+            print("❌ Getting filtered general tasks failed")
+            return 1
+
+        # Test 29: General Task Quick Update
+        if not tester.test_general_task_quick_update(general_task_id, "In Progress", "High"):
+            print("❌ General task quick update failed")
+            return 1
+
+        # Test 30: Admin Summary (should show updated counts)
+        success, admin_summary = tester.test_admin_summary()
+        if not success:
+            print("❌ Admin summary failed")
+            return 1
+
+        print(f"\n📊 Admin Summary Results:")
+        print(f"   Total collaborations: {admin_summary.get('total_collaborations', 0)}")
+        print(f"   MoUs signed: {admin_summary.get('total_mou_signed', 0)}")
+        print(f"   Events this month: {admin_summary.get('events_this_month', 0)}")
+        print(f"   Active investor conversations: {admin_summary.get('investor_active_conversations', 0)}")
+        print(f"   Expected investment: {admin_summary.get('total_expected_investment', 0)} Lakhs")
+
     finally:
         # Cleanup
         tester.cleanup()
