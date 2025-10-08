@@ -390,7 +390,7 @@ async def root():
 @api.get("/options")
 async def get_options():
     return {
-        "owners": ["Shruti","Annagha","Laxman","Admin","Soutrik","Ananya","Keneisha","Sriya"],
+        "owners": ["Shruti","Annagha","Laxman","Admin"],
         "collab_types": list(CollabType.__args__),
         "mou_statuses": list(MoUStatus.__args__),
         "status_color_tags": list(StatusColorTag.__args__),
