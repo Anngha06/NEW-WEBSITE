@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import axios from "axios";
-import { format, addDays, parseISO } from "date-fns";
+import { format, addDays, parseISO, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, addMonths, subMonths, isSameMonth, isWithinInterval } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Check, Clock, Trash2, CalendarDays, Pencil, Plus, User, Moon, ChevronLeft, ChevronRight, Link as LinkIcon, X } from "lucide-react";
+import { Check, Clock, Trash2, CalendarDays, Pencil, Plus, User, Moon, ChevronLeft, ChevronRight, Link as LinkIcon, X, ChevronDown, ChevronUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -33,13 +33,30 @@ function DarkModeToggle(){
   );
 }
 
+/* ================= ACCESS GATE ================= */
+function GatePrompt({ onResolve }){
+  const [ans,setAns]=useState("");
+  function submit(){ const a=ans.trim(); if(a==="4"){ onResolve({ role:"Laxman", viewOnly:true }); } else if(a==="22"){ onResolve({ role:"Admin", viewOnly:false }); } else { toast.error("Wrong answer. Try again."); } }
+  return (
+    <div className="fixed inset-0 z-[100] bg-white/90 backdrop-blur flex items-center justify-center">
+      <div className="p-6 rounded-xl border bg-white w-[320px] space-y-3" data-testid="gate-prompt">
+        <div className="text-sm text-muted-foreground">Security check</div>
+        <div className="text-xl font-semibold">2 + 2 = ?</div>
+        <Input value={ans} onChange={e=>setAns(e.target.value)} placeholder="Your answer" data-testid="gate-input"/>
+        <Button className="btn-primary w-full" onClick={submit} data-testid="gate-submit">Continue</Button>
+        <div className="text-xs text-muted-foreground">Tip: 4 = Laxman (view only). 22 = Admin/Shruti/Annagha.</div>
+      </div>
+    </div>
+  );
+}
+
 /* ================= SMALL UI PIECES ================= */
-function RoleSwitcher({ role, onChange }) {
+function RoleSwitcher({ role, onChange, disabled }) {
   return (
     <div className="flex items-center gap-2" data-testid="role-switcher">
       <User className="size-4 opacity-70" />
-      <Select value={role} onValueChange={onChange}>
-        <SelectTrigger className="w-[180px]" data-testid="role-switcher-trigger"><SelectValue placeholder="Select role" /></SelectTrigger>
+      <Select value={role} onValueChange={onChange} disabled={disabled}>
+        <SelectTrigger className="w-[180px] opacity-100" data-testid="role-switcher-trigger"><SelectValue placeholder="Select role" /></SelectTrigger>
         <SelectContent>
           {users.map(u => (<SelectItem key={u} value={u} data-testid={`role-switcher-${u.toLowerCase()}`}>{u}</SelectItem>))}
         </SelectContent>
@@ -195,60 +212,25 @@ function DailySummaryStrip({ role, date }){
   );
 }
 
-function TasksPanel({ role, date }) {
-  const [pending, setPending] = useState([]); const [completed, setCompleted] = useState([]); const [deleted, setDeleted] = useState([]);
-  const [showForm, setShowForm] = useState(false); const [editing, setEditing] = useState(null);
-  const isAdmin = role === "Admin"; const canManage = isAdmin;
-  async function fetchLists(){ const who = role === "Admin" ? undefined : role; const params = new URLSearchParams({ date }); if(who) params.append("assigned_to", who); const {data} = await api().get(`/tasks?${params.toString()}`); const items=data||[]; setPending(items.filter(t=>t.status==='pending')); setCompleted(items.filter(t=>t.status==='done')); setDeleted(items.filter(t=>t.status==='deleted')); }
-  useEffect(()=>{ fetchLists(); },[role,date]);
-  async function markDone(id){ await api().post(`/tasks/${id}/mark-done`); toast.success("Task done"); fetchLists();}
-  async function markDeleted(id){ await api().post(`/tasks/${id}/mark-deleted`); toast.success("Task deleted"); fetchLists();}
-
-  function TaskRow({ t }){
-    return (
-      <div className="flex items-start gap-3 p-4 rounded-xl border card-hover bg-white" data-testid={`task-row-${t.id}`}>
-        <div className="flex-1">
-          <div className="flex items-center gap-2">
-            <PriorityBadge priority={t.priority} />
-            <div className="font-semibold">{t.title}</div>
-          </div>
-          {t.description? <div className="text-sm text-muted-foreground mt-1 leading-relaxed">{t.description}</div>:null}
-          <div className="text-xs text-muted-foreground mt-1">{t.assigned_to} • {t.date}</div>
-        </div>
-        <div className="flex items-center gap-2">
-          {t.status==='pending' && (<>
-            <Button size="sm" className="btn-soft" onClick={()=>markDone(t.id)} data-testid={`task-row-${t.id}-done`}><Check className="size-4"/> Done</Button>
-            <Button size="sm" variant="destructive" onClick={()=>markDeleted(t.id)} data-testid={`task-row-${t.id}-delete`}><Trash2 className="size-4"/></Button>
-          </>)}
-          {canManage && (<Button size="sm" variant="outline" onClick={()=>{ setEditing(t); setShowForm(true); }} data-testid={`task-row-${t.id}-edit`}><Pencil className="size-4"/></Button>)}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <Card className="fade-in"><CardHeader className="flex items-center justify-between"><CardTitle className="flex items-center justify-between w-full"><div>Tasks</div>{canManage && (<Button className="btn-primary" onClick={()=>{ setEditing(null); setShowForm(true); }} data-testid="task-create-open-button"><Plus className="size-4"/> New Task</Button>)}</CardTitle></CardHeader><CardContent>{showForm && (<TaskForm initial={editing} onClose={()=>setShowForm(false)} onSaved={()=>{ setShowForm(false); fetchLists(); }}/>) }<Tabs defaultValue="pending" data-testid="tasks-tabs"><TabsList><TabsTrigger value="pending" data-testid="tasks-tab-pending">Pending</TabsTrigger><TabsTrigger value="completed" data-testid="tasks-tab-completed">Completed</TabsTrigger><TabsTrigger value="deleted" data-testid="tasks-tab-deleted">Deleted</TabsTrigger></TabsList><TabsContent value="pending"><div className="space-y-3 mt-3">{pending.length===0? <div data-testid="tasks-empty">No tasks scheduled today.</div>: pending.map(t=> <TaskRow key={t.id} t={t}/>)}</div></TabsContent><TabsContent value="completed"><div className="space-y-3 mt-3">{completed.map(t=> <TaskRow key={t.id} t={t}/>)}</div></TabsContent><TabsContent value="deleted"><div className="space-y-3 mt-3">{deleted.map(t=> <TaskRow key={t.id} t={t}/>)}</div></TabsContent></Tabs></CardContent></Card>
-  );
-}
-
-/* =================== COLLABORATIONS (Big UX pass) =================== */
-const typeTag = (type) => {
-  switch(type){
-    case 'Hackathon': return {emoji:'🧑‍💻', cls:'tag-blue'};
-    case 'Workshop':
-    case 'Workshop / Talk': return {emoji:'🎤', cls:'tag-green'};
-    case 'Fest':
-    case 'Tech Fest': return {emoji:'🪩', cls:'tag-purple'};
-    case 'Placement Session':
-    case 'Placement Drive': return {emoji:'🧭', cls:'tag-yellow'};
-    case 'Normal Collab': return {emoji:'💼', cls:'tag-pink'};
-    default: return {emoji:'🤝', cls:'tag-teal'}; // MoU/Partnership
-  }
-};
-
-function useOptions(){
-  const [opts,setOpts]=useState(null); useEffect(()=>{ api().get('/options').then(r=>setOpts(r.data)).catch(()=>setOpts({})); },[]);
-  return opts;
+/* ===== Reminder Poller (hourly) ===== */
+function useFollowUpReminder(){
+  useEffect(()=>{
+    let stopped=false;
+    async function check(){
+      try {
+        const { data } = await api().get('/collabs');
+        const today = format(new Date(), 'yyyy-MM-dd');
+        (data||[]).forEach(c=>{
+          if(c.reminder_active && c.next_follow_up_date && c.next_follow_up_date <= today){
+            toast.message(`Follow-up due: ${c.institute_name}${c.event_name? ' • '+c.event_name:''}`, { description: `Next follow-up date: ${c.next_follow_up_date}` });
+          }
+        })
+      } catch {}
+    }
+    check();
+    const id = setInterval(()=>{ if(!stopped) check(); }, 60*60*1000);
+    return ()=>{ stopped=true; clearInterval(id); };
+  },[]);
 }
 
 function StickyFilters({ children, chips, onClear }){
@@ -261,6 +243,26 @@ function StickyFilters({ children, chips, onClear }){
       {chips?.length ? <div className="chips mt-2">{chips}</div> : null}
     </div>
   );
+}
+
+/* =================== COLLABORATIONS =================== */
+const typeTag = (type) => {
+  switch(type){
+    case 'Hackathon': return {emoji:'🧑‍💻', cls:'tag-blue'};
+    case 'Workshop':
+    case 'Workshop / Talk': return {emoji:'🎤', cls:'tag-green'};
+    case 'Fest':
+    case 'Tech Fest': return {emoji:'🪩', cls:'tag-purple'};
+    case 'Placement Session':
+    case 'Placement Drive': return {emoji:'🧭', cls:'tag-yellow'};
+    case 'Normal Collab': return {emoji:'💼', cls:'tag-pink'};
+    default: return {emoji:'🤝', cls:'tag-teal'};
+  }
+};
+
+function useOptions(){
+  const [opts,setOpts]=useState(null); useEffect(()=>{ api().get('/options').then(r=>setOpts(r.data)).catch(()=>setOpts({})); },[]);
+  return opts;
 }
 
 function groupItems(items, groupBy){
@@ -278,7 +280,8 @@ function groupItems(items, groupBy){
   return groups;
 }
 
-function CollaborationsModule(){
+function CollaborationsModule({ readOnly }){
+  useFollowUpReminder();
   const opts = useOptions();
   const [items,setItems]=useState([]);
   const [showForm,setShowForm]=useState(false);
@@ -286,15 +289,18 @@ function CollaborationsModule(){
   const [groupBy,setGroupBy]=useState('none');
   const [sortBy,setSortBy]=useState('updated');
   const [compact,setCompact]=useState(false);
+  const [view,setView]=useState('list'); // list | cards | calendar
+  const [allPOCs,setAllPOCs]=useState([]);
 
   async function load(){ const params = new URLSearchParams(); Object.entries(filters).forEach(([k,v])=>{ if(v) params.append(k,v);}); const {data}=await api().get(`/collabs?${params.toString()}`); setItems(data||[]);} 
   useEffect(()=>{ load(); },[JSON.stringify(filters)]);
+  useEffect(()=>{ api().get('/pocs').then(r=>setAllPOCs(r.data||[])).catch(()=>{}); },[]);
 
   const chips = Object.entries(filters).filter(([,v])=>!!v).map(([k,v])=> (
     <span key={`${k}-${v}`} className="chip" data-testid={`chip-${k}`}>
       <span className="text-xs text-muted-foreground">{k}</span>
       <span>{String(v)}</span>
-      <button onClick={()=>setFilters(prev=>({...prev,[k]:""}))} aria-label="clear"> <X className="size-3"/> </button>
+      {!readOnly && <button onClick={()=>setFilters(prev=>({...prev,[k]:""}))} aria-label="clear"> <X className="size-3"/> </button>}
     </span>
   ));
 
@@ -302,11 +308,13 @@ function CollaborationsModule(){
     const [mou,setMou]=useState(it.mou_status||'');
     const [owner,setOwner]=useState(it.assigned_owner||'');
     const [next,setNext]=useState(it.next_follow_up_date||'');
+    const [rem,setRem]=useState(!!it.reminder_active);
     async function savePatch(p){ await api().post(`/collabs/${it.id}/quick-update`, { ...p, actor:'Admin'}); }
-    async function onChangeMou(v){ setMou(v); await savePatch({mou_status:v}); toast.success('MoU updated'); }
-    async function onChangeOwner(v){ setOwner(v); await savePatch({assigned_owner:v}); }
-    async function onChangeNext(v){ setNext(v); await savePatch({next_follow_up_date:v}); }
-    async function onDelete(){ await api().delete(`/collabs/${it.id}`); toast.success('Deleted'); load(); }
+    async function onChangeMou(v){ setMou(v); if(!readOnly){ await savePatch({mou_status:v}); toast.success('MoU updated'); } }
+    async function onChangeOwner(v){ setOwner(v); if(!readOnly){ await savePatch({assigned_owner:v}); } }
+    async function onChangeNext(v){ setNext(v); if(!readOnly){ await savePatch({next_follow_up_date:v}); } }
+    async function toggleRem(){ const n=!rem; setRem(n); await api().post(`/collabs/${it.id}/reminder`, null, { params: { active: n } }); toast.message(n? 'Hourly reminder ON':'Hourly reminder OFF'); }
+    async function onDelete(){ if(readOnly) return; await api().delete(`/collabs/${it.id}`); toast.success('Deleted'); load(); }
     const tag = typeTag(it.collab_type);
     const dates = it.event_end_date && it.event_start_date ? `${it.event_start_date} – ${it.event_end_date}` : (it.event_start_date || '');
     const stageSteps = ['Contacted','MoU Sent','Signed','Executed','Completed','Proof Received'];
@@ -323,16 +331,17 @@ function CollaborationsModule(){
             {dates? <span className="text-xs text-muted-foreground">{dates}</span>: null}
           </div>
           <div className="flex items-center gap-2">
-            <Select value={mou} onValueChange={onChangeMou}>
+            <Select value={mou} onValueChange={onChangeMou} disabled={readOnly}>
               <SelectTrigger className="w-[170px]" data-testid={`inline-mou-${it.id}`}><SelectValue placeholder="MoU status"/></SelectTrigger>
               <SelectContent>{(opts?.mou_statuses||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent>
             </Select>
-            <Select value={owner} onValueChange={onChangeOwner}>
+            <Select value={owner} onValueChange={onChangeOwner} disabled={readOnly}>
               <SelectTrigger className="w-[150px]" data-testid={`inline-owner-${it.id}`}><SelectValue placeholder="Owner"/></SelectTrigger>
               <SelectContent>{(opts?.owners||users).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent>
             </Select>
-            <Input type="date" value={next||''} onChange={(e)=>onChangeNext(e.target.value)} data-testid={`inline-next-${it.id}`} />
-            <Button size="sm" variant="destructive" onClick={onDelete} data-testid={`collab-delete-${it.id}`}><Trash2 className="size-4"/></Button>
+            <Input type="date" value={next||''} onChange={(e)=>onChangeNext(e.target.value)} disabled={readOnly} data-testid={`inline-next-${it.id}`} />
+            <Button size="sm" variant={rem? 'default':'outline'} onClick={toggleRem} data-testid={`collab-rem-${it.id}`}>{rem? 'Reminding' : 'Remind'}</Button>
+            {!readOnly && <Button size="sm" variant="destructive" onClick={onDelete} data-testid={`collab-delete-${it.id}`}><Trash2 className="size-4"/></Button>}
           </div>
         </div>
         <div className="flex items-center justify-between mt-2">
@@ -345,8 +354,8 @@ function CollaborationsModule(){
     );
   }
 
-  function CreateForm(){
-    const [form,setForm]=useState({ institute_name:"", event_name:"", collab_type:"", event_start_date:"", event_end_date:"", event_link:"", institute_type:"", region_state:"", assigned_owner:"", remarks:"" });
+  function CreateForm({ presetInstitute }){
+    const [form,setForm]=useState({ institute_name:presetInstitute||"", event_name:"", collab_type:"", event_start_date:"", event_end_date:"", event_link:"", institute_type:"", region_state:"", assigned_owner:"", remarks:"" });
     async function submit(){ await api().post('/collabs', { ...form, poc_names:[], proof_upload_links:[] }); toast.success('Collaboration created'); setShowForm(false); load(); }
     return (
       <div className="space-y-2" data-testid="collab-form">
@@ -368,7 +377,6 @@ function CollaborationsModule(){
   }
 
   const grouped = useMemo(()=>{
-    // sort first
     const sorted=[...items].sort((a,b)=>{
       if(sortBy==='date') return String(a.event_start_date||'').localeCompare(String(b.event_start_date||''));
       if(sortBy==='owner') return String(a.assigned_owner||'').localeCompare(String(b.assigned_owner||''));
@@ -377,9 +385,87 @@ function CollaborationsModule(){
     return groupItems(sorted, groupBy);
   },[items, groupBy, sortBy]);
 
+  function CardsView(){
+    const colleges = useMemo(()=>{
+      const map={};
+      (items||[]).forEach(c=>{ const k=c.institute_name||'Other'; map[k]=map[k]||[]; map[k].push(c); });
+      return map;
+    },[items]);
+    const pocsByInst = useMemo(()=>{ const m={}; (allPOCs||[]).forEach(p=>{ const k=p.institute_name||'Other'; m[k]=m[k]||[]; m[k].push(p); }); return m; },[allPOCs]);
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="collab-cards">
+        {Object.entries(colleges).map(([inst,arr])=>{
+          const lastUpdated = arr.map(a=>a.updated_at).sort().reverse()[0];
+          const logo = arr.find(a=>a.thumbnail_url)?.thumbnail_url;
+          const pocs = pocsByInst[inst]||[];
+          return (
+            <div key={inst} className="p-4 rounded-xl border bg-white card-hover">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-[#EEF3FF] flex items-center justify-center overflow-hidden">{logo? <img src={logo} alt="logo" className="h-full w-full object-cover"/> : <span className="font-semibold text-[#2B35AF]">{inst?.slice(0,2)?.toUpperCase()}</span>}</div>
+                <div className="flex-1">
+                  <div className="font-semibold">{inst}</div>
+                  <div className="text-xs text-muted-foreground">{arr.length} collaborations • Updated {lastUpdated? format(parseISO(lastUpdated), 'dd LLL yyyy'): '—'}</div>
+                </div>
+                {!readOnly && <Button size="sm" className="btn-primary" onClick={()=>{ setShowForm(true); setTimeout(()=>{ const el=document.querySelector('[data-testid="collab-form-institute"]'); if(el){ el.value=inst; el.dispatchEvent(new Event('input', { bubbles:true })); } }, 50); }} data-testid={`card-add-${inst}`}>+ Add Event</Button>}
+              </div>
+              {pocs.length? <div className="mt-3"><div className="text-xs text-muted-foreground mb-1">POCs</div><div className="flex flex-wrap gap-2">{pocs.map(p=> <span key={p.id} className="chip">{p.name} • {p.designation}</span>)}</div></div> : null}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function CalendarView(){
+    const [month,setMonth]=useState(new Date());
+    const start = startOfWeek(startOfMonth(month));
+    const end = endOfWeek(endOfMonth(month));
+    const days = eachDayOfInterval({ start, end });
+    function next(){ setMonth(addMonths(month,1)); }
+    function prev(){ setMonth(subMonths(month,1)); }
+    return (
+      <div data-testid="collab-calendar" className="bg-white rounded-xl border">
+        <div className="flex items-center justify-between p-3 border-b">
+          <div className="font-semibold">{format(month,'LLLL yyyy')}</div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={prev} data-testid="cal-prev"><ChevronLeft className="size-4"/></Button>
+            <Button size="sm" variant="outline" onClick={()=>setMonth(new Date())} data-testid="cal-today">Today</Button>
+            <Button size="sm" variant="outline" onClick={next} data-testid="cal-next"><ChevronRight className="size-4"/></Button>
+          </div>
+        </div>
+        <div className="grid grid-cols-7 text-xs text-muted-foreground p-3 pt-2">
+          {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=> <div key={d} className="px-1 py-1">{d}</div>)}
+        </div>
+        <div className="grid grid-cols-7 gap-px p-3 pt-0">
+          {days.map((d,idx)=>{
+            const dayStr = format(d,'yyyy-MM-dd');
+            const events = (items||[]).filter(ev=>{
+              const s = ev.event_start_date; const e = ev.event_end_date||s; if(!s) return false;
+              const range = { start: parseISO(s+'T00:00:00Z'), end: parseISO(e+'T23:59:00Z') };
+              return isWithinInterval(new Date(dayStr+'T12:00:00Z'), range);
+            });
+            return (
+              <div key={idx} className={`min-h-[100px] p-2 border rounded ${!isSameMonth(d,month)? 'opacity-50':''}`}>
+                <div className="text-[11px] text-muted-foreground">{format(d,'d')}</div>
+                <div className="mt-1 space-y-1">
+                  {events.slice(0,3).map(ev=>{ const tag=typeTag(ev.collab_type); return (
+                    <div key={ev.id} title={`${ev.event_name||''} • ${ev.institute_name}`} className={`tag ${tag.cls} w-full justify-start`} data-testid={`cal-ev-${ev.id}`}>
+                      {tag.emoji} {ev.event_name||ev.institute_name}
+                    </div>
+                  ); })}
+                  {events.length>3 && <div className="text-[11px] text-muted-foreground">+{events.length-3} more</div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <Card className="fade-in" data-testid="collabs-module">
-      <CardHeader className="flex items-center justify-between"><CardTitle className="flex items-center justify-between w-full"><div>Collaborations & Partnerships</div><div className="flex items-center gap-2"><Button className="btn-primary" onClick={()=>setShowForm(v=>!v)} data-testid="collab-create-open"><Plus className="size-4"/> New</Button><Button variant="outline" size="sm" onClick={()=>setCompact(v=>!v)} data-testid="collab-compact-toggle">{compact? 'Comfort' : 'Compact'}</Button></div></CardTitle></CardHeader>
+      <CardHeader className="flex items-center justify-between"><CardTitle className="flex items-center justify-between w-full"><div>Collaborations & Partnerships</div><div className="flex items-center gap-2"><Button className="btn-primary" onClick={()=>setShowForm(v=>!v)} disabled={readOnly} data-testid="collab-create-open"><Plus className="size-4"/> New</Button><Button variant="outline" size="sm" onClick={()=>setCompact(v=>!v)} data-testid="collab-compact-toggle">{compact? 'Comfort' : 'Compact'}</Button><Select value={view} onValueChange={setView}><SelectTrigger className="w-[140px]" data-testid="collab-view"><SelectValue placeholder="View"/></SelectTrigger><SelectContent><SelectItem value="list">List</SelectItem><SelectItem value="cards">Cards</SelectItem><SelectItem value="calendar">Calendar</SelectItem></SelectContent></Select></div></CardTitle></CardHeader>
       <CardContent>
         {showForm && <CreateForm />}
         <StickyFilters onClear={()=>setFilters({ search:"", mou_status:"", collab_type:"", monetary:"", owner:"" })} chips={Object.keys(filters).length? chips: []}>
@@ -396,21 +482,25 @@ function CollaborationsModule(){
           </div>
         </StickyFilters>
 
-        <div className="space-y-5 mt-3" data-testid="collab-groups">
-          {Object.entries(grouped).map(([title,arr])=> (
-            <div key={title}>
-              {groupBy!=='none' && <div className="group-title">{title}</div>}
-              <div className="space-y-3">{arr.map(it=> <RowInline key={it.id} it={it} />)}</div>
-            </div>
-          ))}
-        </div>
+        {view==='list' && (
+          <div className="space-y-5 mt-3" data-testid="collab-groups">
+            {Object.entries(grouped).map(([title,arr])=> (
+              <div key={title}>
+                {groupBy!=='none' && <div className="group-title">{title}</div>}
+                <div className="space-y-3">{arr.map(it=> <RowInline key={it.id} it={it} />)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        {view==='cards' && <div className="mt-3"><CardsView/></div>}
+        {view==='calendar' && <div className="mt-3"><CalendarView/></div>}
       </CardContent>
     </Card>
   );
 }
 
-/* =================== INVESTORS (sticky + inline) =================== */
-function InvestorsModule(){
+/* =================== INVESTORS =================== */
+function InvestorsModule({ readOnly }){
   const opts = useOptions();
   const [items,setItems]=useState([]);
   const [showForm,setShowForm]=useState(false);
@@ -424,7 +514,7 @@ function InvestorsModule(){
     <span key={`${k}-${v}`} className="chip" data-testid={`inv-chip-${k}`}>
       <span className="text-xs text-muted-foreground">{k}</span>
       <span>{String(v)}</span>
-      <button onClick={()=>setFilters(prev=>({...prev,[k]:""}))}><X className="size-3"/></button>
+      {!readOnly && <button onClick={()=>setFilters(prev=>({...prev,[k]:""}))}><X className="size-3"/></button>}
     </span>
   ));
 
@@ -437,8 +527,8 @@ function InvestorsModule(){
         <div className="flex items-center justify-between gap-2">
           <div className="font-semibold">{it.investor_name} {it.organization_name? '• '+it.organization_name:''}</div>
           <div className="flex items-center gap-2">
-            <Select value={stage} onValueChange={(v)=>{setStage(v); save();}}><SelectTrigger className="w-[160px]" data-testid={`inv-stage-${it.id}`}><SelectValue placeholder="Stage"/></SelectTrigger><SelectContent>{(opts?.investor_stages||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select>
-            <Input type="date" value={next||''} onChange={(e)=>{setNext(e.target.value);}} onBlur={save} data-testid={`inv-next-${it.id}`} />
+            <Select value={stage} onValueChange={(v)=>{setStage(v); if(!readOnly) save();}} disabled={readOnly}><SelectTrigger className="w-[160px]" data-testid={`inv-stage-${it.id}`}><SelectValue placeholder="Stage"/></SelectTrigger><SelectContent>{(opts?.investor_stages||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select>
+            <Input type="date" value={next||''} onChange={(e)=>{setNext(e.target.value);}} onBlur={()=>{ if(!readOnly) save(); }} disabled={readOnly} data-testid={`inv-next-${it.id}`} />
           </div>
         </div>
       </div>
@@ -453,11 +543,11 @@ function InvestorsModule(){
 
   function CreateForm(){ const [f,setF]=useState({investor_name:"", organization_name:"", link_url:"", contact_info:"", stage:"", next_meeting_date:"", investor_type:"", investment_range_lakhs:"", owner:"", notes:""}); async function submit(){ const payload={...f, investment_range_lakhs: f.investment_range_lakhs? parseFloat(f.investment_range_lakhs): undefined}; await api().post('/investors', payload); toast.success('Investor added'); setShowForm(false); load(); } return (<div className="space-y-2" data-testid="inv-form"><div className="grid md:grid-cols-3 gap-2"><Input placeholder="Investor name" value={f.investor_name} onChange={e=>setF({...f, investor_name:e.target.value})} data-testid="inv-form-name"/><Input placeholder="Organization" value={f.organization_name} onChange={e=>setF({...f, organization_name:e.target.value})} data-testid="inv-form-org"/><Input placeholder="Link" value={f.link_url} onChange={e=>setF({...f, link_url:e.target.value})} data-testid="inv-form-link"/><Input placeholder="Contact" value={f.contact_info} onChange={e=>setF({...f, contact_info:e.target.value})} data-testid="inv-form-contact"/><Select value={f.stage} onValueChange={v=>setF({...f, stage:v})}><SelectTrigger data-testid="inv-form-stage"><SelectValue placeholder="Stage"/></SelectTrigger><SelectContent>{(opts?.investor_stages||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select><Input type="date" value={f.next_meeting_date} onChange={e=>setF({...f, next_meeting_date:e.target.value})} data-testid="inv-form-next"/><Select value={f.investor_type} onValueChange={v=>setF({...f, investor_type:v})}><SelectTrigger data-testid="inv-form-type"><SelectValue placeholder="Type"/></SelectTrigger><SelectContent>{(opts?.investor_types||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select><Input placeholder="Investment (Lakhs)" value={f.investment_range_lakhs} onChange={e=>setF({...f, investment_range_lakhs:e.target.value})} data-testid="inv-form-amount"/><Select value={f.owner} onValueChange={v=>setF({...f, owner:v})}><SelectTrigger data-testid="inv-form-owner"><SelectValue placeholder="Owner"/></SelectTrigger><SelectContent>{(opts?.owners||users).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select></div><Textarea placeholder="Notes" value={f.notes} onChange={e=>setF({...f, notes:e.target.value})} data-testid="inv-form-notes"/><div className="flex justify-end gap-2"><Button variant="ghost" onClick={()=>setShowForm(false)} data-testid="inv-form-cancel">Cancel</Button><Button className="btn-primary" onClick={submit} data-testid="inv-form-submit">Create</Button></div></div>); }
 
-  return (<Card className="fade-in" data-testid="investors-module"><CardHeader className="flex items-center justify-between"><CardTitle className="flex items-center justify-between w-full"><div>Investor & Funding Tracker</div><Button className="btn-primary" onClick={()=>setShowForm(v=>!v)} data-testid="inv-create-open"><Plus className="size-4"/> New</Button></CardTitle></CardHeader><CardContent>{showForm && <CreateForm/>}<StickyFilters onClear={()=>setFilters({ search:"", investor_type:"", stage:"", owner:"" })} chips={chips}><div className="grid md:grid-cols-4 gap-2"><Input placeholder="Search" value={filters.search} onChange={e=>setFilters({...filters, search:e.target.value})} data-testid="inv-filter-search"/><Select value={filters.investor_type} onValueChange={v=>setFilters({...filters, investor_type:v})}><SelectTrigger data-testid="inv-filter-type"><SelectValue placeholder="Investor Type"/></SelectTrigger><SelectContent>{(opts?.investor_types||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select><Select value={filters.stage} onValueChange={v=>setFilters({...filters, stage:v})}><SelectTrigger data-testid="inv-filter-stage"><SelectValue placeholder="Stage"/></SelectTrigger><SelectContent>{(opts?.investor_stages||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select><Select value={filters.owner} onValueChange={v=>setFilters({...filters, owner:v})}><SelectTrigger data-testid="inv-filter-owner"><SelectValue placeholder="Owner"/></SelectTrigger><SelectContent>{(opts?.owners||users).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select></div><div className="grid md:grid-cols-4 gap-2 mt-2"><Select value={groupBy} onValueChange={setGroupBy}><SelectTrigger data-testid="inv-group"><SelectValue placeholder="Group by"/></SelectTrigger><SelectContent><SelectItem value="none">No Group</SelectItem><SelectItem value="stage">By Stage</SelectItem><SelectItem value="type">By Type</SelectItem><SelectItem value="owner">By Owner</SelectItem></SelectContent></Select><Select value={sortBy} onValueChange={setSortBy}><SelectTrigger data-testid="inv-sort"><SelectValue placeholder="Sort by"/></SelectTrigger><SelectContent><SelectItem value="updated">Last Updated</SelectItem><SelectItem value="stage">Stage</SelectItem><SelectItem value="owner">Owner</SelectItem></SelectContent></Select></div></StickyFilters><div className="space-y-5 mt-3">{Object.entries(grouped).map(([title,arr])=> (<div key={title}>{groupBy!=='none' && <div className="group-title">{title}</div>}<div className="space-y-3">{arr.map(it=> <Row key={it.id} it={it}/>)}</div></div>))}</div></CardContent></Card>);
+  return (<Card className="fade-in" data-testid="investors-module"><CardHeader className="flex items-center justify-between"><CardTitle className="flex items-center justify-between w-full"><div>Investor & Funding Tracker</div><div className="flex items-center gap-2"><Button className="btn-primary" onClick={()=>setShowForm(v=>!v)} disabled={readOnly} data-testid="inv-create-open"><Plus className="size-4"/> New</Button><Select value={groupBy} onValueChange={setGroupBy}><SelectTrigger data-testid="inv-group"><SelectValue placeholder="Group by"/></SelectTrigger><SelectContent><SelectItem value="none">No Group</SelectItem><SelectItem value="stage">By Stage</SelectItem><SelectItem value="type">By Type</SelectItem><SelectItem value="owner">By Owner</SelectItem></SelectContent></Select><Select value={sortBy} onValueChange={setSortBy}><SelectTrigger data-testid="inv-sort"><SelectValue placeholder="Sort by"/></SelectTrigger><SelectContent><SelectItem value="updated">Last Updated</SelectItem><SelectItem value="stage">Stage</SelectItem><SelectItem value="owner">Owner</SelectItem></SelectContent></Select></div></CardTitle></CardHeader><CardContent>{showForm && <CreateForm/>}<StickyFilters onClear={()=>setFilters({ search:"", investor_type:"", stage:"", owner:"" })} chips={chips}><div className="grid md:grid-cols-4 gap-2"><Input placeholder="Search" value={filters.search} onChange={e=>setFilters({...filters, search:e.target.value})} data-testid="inv-filter-search"/><Select value={filters.investor_type} onValueChange={v=>setFilters({...filters, investor_type:v})}><SelectTrigger data-testid="inv-filter-type"><SelectValue placeholder="Investor Type"/></SelectTrigger><SelectContent>{(opts?.investor_types||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select><Select value={filters.stage} onValueChange={v=>setFilters({...filters, stage:v})}><SelectTrigger data-testid="inv-filter-stage"><SelectValue placeholder="Stage"/></SelectTrigger><SelectContent>{(opts?.investor_stages||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select><Select value={filters.owner} onValueChange={v=>setFilters({...filters, owner:v})}><SelectTrigger data-testid="inv-filter-owner"><SelectValue placeholder="Owner"/></SelectTrigger><SelectContent>{(opts?.owners||users).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select></div></StickyFilters><div className="space-y-5 mt-3">{Object.entries(grouped).map(([title,arr])=> (<div key={title}>{groupBy!=='none' && <div className="group-title">{title}</div>}<div className="space-y-3">{arr.map(it=> <Row key={it.id} it={it}/>)}</div></div>))}</div></CardContent></Card>);
 }
 
-/* =================== GENERAL (sticky + inline) =================== */
-function GeneralTasksModule(){
+/* =================== GENERAL =================== */
+function GeneralTasksModule({ readOnly }){
   const opts = useOptions();
   const [items,setItems]=useState([]);
   const [showForm,setShowForm]=useState(false);
@@ -471,7 +561,7 @@ function GeneralTasksModule(){
     <span key={`${k}-${v}`} className="chip" data-testid={`gt-chip-${k}`}>
       <span className="text-xs text-muted-foreground">{k}</span>
       <span>{String(v)}</span>
-      <button onClick={()=>setFilters(prev=>({...prev,[k]:""}))}><X className="size-3"/></button>
+      {!readOnly && <button onClick={()=>setFilters(prev=>({...prev,[k]:""}))}><X className="size-3"/></button>}
     </span>
   ));
 
@@ -484,8 +574,8 @@ function GeneralTasksModule(){
         <div className="flex items-center justify-between gap-2">
           <div className="font-semibold">{it.title}</div>
           <div className="flex items-center gap-2">
-            <Select value={status} onValueChange={(v)=>{setStatus(v); save();}}><SelectTrigger className="w-[150px]" data-testid={`gt-status-${it.id}`}><SelectValue placeholder="Status"/></SelectTrigger><SelectContent>{(opts?.general_statuses||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select>
-            <Select value={priority} onValueChange={(v)=>{setPriority(v); save();}}><SelectTrigger className="w-[130px]" data-testid={`gt-priority-${it.id}`}><SelectValue placeholder="Priority"/></SelectTrigger><SelectContent>{(opts?.general_priorities||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select>
+            <Select value={status} onValueChange={(v)=>{setStatus(v); if(!readOnly) save();}} disabled={readOnly}><SelectTrigger className="w-[150px]" data-testid={`gt-status-${it.id}`}><SelectValue placeholder="Status"/></SelectTrigger><SelectContent>{(opts?.general_statuses||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select>
+            <Select value={priority} onValueChange={(v)=>{setPriority(v); if(!readOnly) save();}} disabled={readOnly}><SelectTrigger className="w-[130px]" data-testid={`gt-priority-${it.id}`}><SelectValue placeholder="Priority"/></SelectTrigger><SelectContent>{(opts?.general_priorities||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select>
           </div>
         </div>
         {it.description? <div className="text-sm text-muted-foreground mt-1">{it.description}</div>: null}
@@ -501,7 +591,7 @@ function GeneralTasksModule(){
 
   function CreateForm(){ const [f,setF]=useState({ title:"", category:"", description:"", assigned_to:"", due_date:"", status:"", attachments_links:[], priority:"", remarks:"", completion_proof_link:"", recurring:false}); async function submit(){ await api().post('/general-tasks', f); toast.success('Task added'); setShowForm(false); load(); } return (<div className="space-y-2" data-testid="gt-form"><div className="grid md:grid-cols-3 gap-2"><Input placeholder="Title" value={f.title} onChange={e=>setF({...f, title:e.target.value})} data-testid="gt-form-title"/><Select value={f.category} onValueChange={v=>setF({...f, category:v})}><SelectTrigger data-testid="gt-form-category"><SelectValue placeholder="Category"/></SelectTrigger><SelectContent>{(opts?.general_categories||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select><Input placeholder="Assigned to" value={f.assigned_to} onChange={e=>setF({...f, assigned_to:e.target.value})} data-testid="gt-form-assignee"/><Input type="date" value={f.due_date} onChange={e=>setF({...f, due_date:e.target.value})} data-testid="gt-form-due"/><Select value={f.status} onValueChange={v=>setF({...f, status:v})}><SelectTrigger data-testid="gt-form-status"><SelectValue placeholder="Status"/></SelectTrigger><SelectContent>{(opts?.general_statuses||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select><Select value={f.priority} onValueChange={v=>setF({...f, priority:v})}><SelectTrigger data-testid="gt-form-priority"><SelectValue placeholder="Priority"/></SelectTrigger><SelectContent>{(opts?.general_priorities||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select><Input placeholder="Proof link (optional)" value={f.completion_proof_link} onChange={e=>setF({...f, completion_proof_link:e.target.value})} data-testid="gt-form-proof"/></div><Textarea placeholder="Description / Remarks" value={f.description} onChange={e=>setF({...f, description:e.target.value})} data-testid="gt-form-desc"/><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.recurring} onChange={e=>setF({...f, recurring:e.target.checked})} data-testid="gt-form-recurring"/> Recurring</label><div className="flex justify-end gap-2"><Button variant="ghost" onClick={()=>setShowForm(false)} data-testid="gt-form-cancel">Cancel</Button><Button className="btn-primary" onClick={submit} data-testid="gt-form-submit">Create</Button></div></div>); }
 
-  return (<Card className="fade-in" data-testid="general-module"><CardHeader className="flex items-center justify-between"><CardTitle className="flex items-center justify-between w-full"><div>General Task Board / Remarks</div><Button className="btn-primary" onClick={()=>setShowForm(v=>!v)} data-testid="gt-create-open"><Plus className="size-4"/> New</Button></CardTitle></CardHeader><CardContent>{showForm && <CreateForm/>}<StickyFilters onClear={()=>setFilters({ search:"", assigned_to:"", status:"", due_date:"" })} chips={chips}><div className="grid md:grid-cols-4 gap-2"><Input placeholder="Search (title/desc)" value={filters.search} onChange={e=>setFilters({...filters, search:e.target.value})} data-testid="gt-filter-search"/><Input placeholder="Assigned to" value={filters.assigned_to} onChange={e=>setFilters({...filters, assigned_to:e.target.value})} data-testid="gt-filter-assignee"/><Select value={filters.status} onValueChange={v=>setFilters({...filters, status:v})}><SelectTrigger data-testid="gt-filter-status"><SelectValue placeholder="Status"/></SelectTrigger><SelectContent>{(opts?.general_statuses||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select><Input type="date" value={filters.due_date} onChange={e=>setFilters({...filters, due_date:e.target.value})} data-testid="gt-filter-due"/></div><div className="grid md:grid-cols-4 gap-2 mt-2"><Select value={groupBy} onValueChange={setGroupBy}><SelectTrigger data-testid="gt-group"><SelectValue placeholder="Group by"/></SelectTrigger><SelectContent><SelectItem value="none">No Group</SelectItem><SelectItem value="status">By Status</SelectItem><SelectItem value="assignee">By Assignee</SelectItem><SelectItem value="priority">By Priority</SelectItem></SelectContent></Select><Select value={sortBy} onValueChange={setSortBy}><SelectTrigger data-testid="gt-sort"><SelectValue placeholder="Sort by"/></SelectTrigger><SelectContent><SelectItem value="updated">Last Updated</SelectItem><SelectItem value="due">Due Date</SelectItem><SelectItem value="priority">Priority</SelectItem></SelectContent></Select></div></StickyFilters><div className="space-y-5 mt-3">{Object.entries(grouped).map(([title,arr])=> (<div key={title}>{groupBy!=='none' && <div className="group-title">{title}</div>}<div className="space-y-3">{arr.map(it=> <Row key={it.id} it={it}/>)}</div></div>))}</div></CardContent></Card>);
+  return (<Card className="fade-in" data-testid="general-module"><CardHeader className="flex items-center justify-between"><CardTitle className="flex items-center justify-between w-full"><div>General Task Board / Remarks</div><div className="flex items-center gap-2"><Button className="btn-primary" onClick={()=>setShowForm(v=>!v)} disabled={readOnly} data-testid="gt-create-open"><Plus className="size-4"/> New</Button><Select value={groupBy} onValueChange={setGroupBy}><SelectTrigger data-testid="gt-group"><SelectValue placeholder="Group by"/></SelectTrigger><SelectContent><SelectItem value="none">No Group</SelectItem><SelectItem value="status">By Status</SelectItem><SelectItem value="assignee">By Assignee</SelectItem><SelectItem value="priority">By Priority</SelectItem></SelectContent></Select><Select value={sortBy} onValueChange={setSortBy}><SelectTrigger data-testid="gt-sort"><SelectValue placeholder="Sort by"/></SelectTrigger><SelectContent><SelectItem value="updated">Last Updated</SelectItem><SelectItem value="due">Due Date</SelectItem><SelectItem value="priority">Priority</SelectItem></SelectContent></Select></div></CardTitle></CardHeader><CardContent>{showForm && <CreateForm/>}<StickyFilters onClear={()=>setFilters({ search:"", assigned_to:"", status:"", due_date:"" })} chips={chips}><div className="grid md:grid-cols-4 gap-2"><Input placeholder="Search (title/desc)" value={filters.search} onChange={e=>setFilters({...filters, search:e.target.value})} data-testid="gt-filter-search"/><Input placeholder="Assigned to" value={filters.assigned_to} onChange={e=>setFilters({...filters, assigned_to:e.target.value})} data-testid="gt-filter-assignee"/><Select value={filters.status} onValueChange={v=>setFilters({...filters, status:v})}><SelectTrigger data-testid="gt-filter-status"><SelectValue placeholder="Status"/></SelectTrigger><SelectContent>{(opts?.general_statuses||[]).map(x=> <SelectItem key={x} value={x}>{x}</SelectItem>)}</SelectContent></Select><Input type="date" value={filters.due_date} onChange={e=>setFilters({...filters, due_date:e.target.value})} data-testid="gt-filter-due"/></div></StickyFilters><div className="space-y-5 mt-3">{Object.entries(grouped).map(([title,arr])=> (<div key={title}>{groupBy!=='none' && <div className="group-title">{title}</div>}<div className="space-y-3">{arr.map(it=> <Row key={it.id} it={it}/>)}</div></div>))}</div></CardContent></Card>);
 }
 
 /* =================== POC DIRECTORY =================== */
@@ -545,14 +635,15 @@ function POCModule(){
 }
 
 /* =================== SHELL =================== */
-function DailyDashboard(){
+function DailyDashboard({ readOnly }){
   const [role, setRole] = useState("Admin");
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
   useEffect(()=>{ api().get("/").catch(()=>{}); },[]);
   return (
     <div className="space-y-6" data-testid="daily-dashboard">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3"><RoleSwitcher role={role} onChange={setRole} /><DateQuick date={date} onChange={setDate}/></div>
+        <div className="flex items-center gap-3"><RoleSwitcher role={role} onChange={setRole} disabled={readOnly} /><DateQuick date={date} onChange={setDate}/></div>
+        <DarkModeToggle/>
       </div>
       <DailySummaryStrip role={role} date={date} />
       <div className="flex flex-col md:flex-row gap-6">
@@ -612,6 +703,9 @@ function AdminOverview(){
 }
 
 function Shell(){
+  const [gate,setGate]=useState(null); // {role, viewOnly}
+  if(!gate){ return <GatePrompt onResolve={setGate} />; }
+
   return (
     <div className="app-shell">
       <header className="header-blur">
@@ -633,10 +727,10 @@ function Shell(){
             </TabsList>
             <DarkModeToggle />
           </div>
-          <TabsContent value="daily"><DailyDashboard/></TabsContent>
-          <TabsContent value="collabs"><CollaborationsModule/></TabsContent>
-          <TabsContent value="investors"><InvestorsModule/></TabsContent>
-          <TabsContent value="general"><GeneralTasksModule/></TabsContent>
+          <TabsContent value="daily"><DailyDashboard readOnly={gate.viewOnly} /></TabsContent>
+          <TabsContent value="collabs"><CollaborationsModule readOnly={gate.viewOnly} /></TabsContent>
+          <TabsContent value="investors"><InvestorsModule readOnly={gate.viewOnly} /></TabsContent>
+          <TabsContent value="general"><GeneralTasksModule readOnly={gate.viewOnly} /></TabsContent>
           <TabsContent value="poc"><POCModule/></TabsContent>
           <TabsContent value="admin"><AdminOverview/></TabsContent>
         </Tabs>
