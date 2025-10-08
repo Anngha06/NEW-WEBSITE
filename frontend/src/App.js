@@ -388,13 +388,16 @@ function Shell(){
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 space-y-6">
         <Tabs defaultValue="daily" data-testid="root-tabs">
-          <TabsList>
-            <TabsTrigger value="daily" data-testid="tab-daily">Daily</TabsTrigger>
-            <TabsTrigger value="collabs" data-testid="tab-collabs">Collaborations</TabsTrigger>
-            <TabsTrigger value="investors" data-testid="tab-investors">Investors</TabsTrigger>
-            <TabsTrigger value="general" data-testid="tab-general">General</TabsTrigger>
-            <TabsTrigger value="admin" data-testid="tab-admin">Admin</TabsTrigger>
-          </TabsList>
+          <div className="flex items-center justify-between gap-3">
+            <TabsList>
+              <TabsTrigger value="daily" data-testid="tab-daily">Daily</TabsTrigger>
+              <TabsTrigger value="collabs" data-testid="tab-collabs">Collaborations</TabsTrigger>
+              <TabsTrigger value="investors" data-testid="tab-investors">Investors</TabsTrigger>
+              <TabsTrigger value="general" data-testid="tab-general">General</TabsTrigger>
+              <TabsTrigger value="admin" data-testid="tab-admin">Admin</TabsTrigger>
+            </TabsList>
+            <DarkModeToggle />
+          </div>
           <TabsContent value="daily"><DailyDashboard/></TabsContent>
           <TabsContent value="collabs"><CollaborationsModule/></TabsContent>
           <TabsContent value="investors"><InvestorsModule/></TabsContent>
