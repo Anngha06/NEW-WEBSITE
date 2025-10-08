@@ -744,7 +744,6 @@ function DailyDashboard({ readOnly }){
     <div className="space-y-6" data-testid="daily-dashboard">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3"><RoleSwitcher role={role} onChange={setRole} disabled={readOnly} /><DateQuick date={date} onChange={setDate}/></div>
-        <DarkModeToggle/>
       </div>
       <DailySummaryStrip role={role} date={date} />
       <div className="flex flex-col md:flex-row gap-6">
