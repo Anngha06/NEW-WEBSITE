@@ -748,7 +748,7 @@ function DailyDashboard({ readOnly }){
       <DailySummaryStrip role={role} date={date} />
       <div className="flex flex-col md:flex-row gap-6">
         <div className="md:w-1/3"><Card><CardHeader><CardTitle>Select Date</CardTitle></CardHeader><CardContent><DateSelector date={date} onChange={setDate} /></CardContent></Card></div>
-        <div className="md:w-2/3 space-y-3"><TasksPanel role={role} date={date} /></div>
+        <div className="md:w-2/3 space-y-3"><TasksPanel role={role} date={date} readOnly={readOnly} /></div>
       </div>
       <MeetingsPanel role={role} date={date} />
     </div>
